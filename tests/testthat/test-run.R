@@ -22,7 +22,7 @@ run_app <- function(write_cleaned = FALSE, method = "projection", fd_cutoff = 0.
 test_that("run.R writes regressors, report and product.json (no cleaned output by default)", {
   r <- run_app()
   for (f in c("regressors/regressors.tsv", "regressors/regressors.json", "report/index.html",
-              "report/html/index.html", "report/html/measure.png", "product.json")) {
+              "report/html/index.html", "report/html/measure.png", "report/html/measure.tsv", "product.json")) {
     expect_true(file.exists(file.path(r$wd, f)), info = paste(f, r$out))
   }
   expect_false(dir.exists(file.path(r$wd, "html")))
@@ -31,6 +31,15 @@ test_that("run.R writes regressors, report and product.json (no cleaned output b
   expect_true(grepl("src=\"html/measure.png\"", top, fixed = TRUE))
   inner <- paste(readLines(file.path(r$wd, "report", "html", "index.html")), collapse = "\n")
   expect_true(grepl("src=\"measure.png\"", inner, fixed = TRUE))
+  expect_true(grepl("href=\"html/measure.tsv\"", top, fixed = TRUE))
+  expect_true(grepl("Download the measure table", top, fixed = TRUE))
+  inner_hdr <- strsplit(readLines(file.path(r$wd, "regressors", "regressors.tsv"), n = 1), "\t")[[1]]
+  expect_false(any(grepl("_measure", inner_hdr)))
+  m <- read.delim(file.path(r$wd, "report", "html", "measure.tsv"), colClasses = "character",
+                  na.strings = character())
+  expect_equal(names(m)[c(1, 3)], c("timepoint", "flagged"))
+  expect_match(names(m)[2], "_measure$")
+  expect_equal(m$timepoint[1:2], c("1", "2"))
   prod <- jsonlite::read_json(file.path(r$wd, "product.json"))
   expect_equal(unlist(prod$regressors$tags), c("statmind", "fmriscrub"))
 })
@@ -51,7 +60,7 @@ test_that("the regressors sidecar from the input is kept and extended", {
   js <- jsonlite::read_json(file.path(r$wd, "regressors", "regressors.json"))
   expect_equal(js$a_comp_cor_00$Method, "aCompCor")
   expect_equal(js$framewise_displacement$Description, "Framewise displacement")
-  expect_true("statmind_projection_measure" %in% names(js), info = r$out)
+  expect_false("statmind_projection_measure" %in% names(js), info = r$out)
 })
 
 test_that("statmind_ columns from an earlier run are replaced, with a note in product.json", {
@@ -74,4 +83,14 @@ test_that("more than half flagged gives a warning in product.json and the report
   expect_true(any(grepl("more than half", msgs)), info = r$out)
   html <- paste(readLines(file.path(r$wd, "report", "index.html")), collapse = "\n")
   expect_true(grepl("more than half", html))
+})
+
+test_that("DVARS measure table has n/a at timepoint 1", {
+  r <- run_app(method = "DVARS")
+  m <- read.delim(file.path(r$wd, "report", "html", "measure.tsv"), colClasses = "character",
+                  na.strings = character())
+  expect_equal(names(m), c("timepoint", "DVARS_measure", "flagged"))
+  expect_equal(nrow(m), 60)
+  expect_equal(m$DVARS_measure[1], "n/a")
+  expect_false(m$DVARS_measure[2] == "n/a")
 })

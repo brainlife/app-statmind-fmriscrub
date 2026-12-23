@@ -57,10 +57,10 @@ Checks, all passed:
 - every run finished with exit code 0
 - regressors rows equal the CIFTI or BOLD timepoints
 - with a regressors input (cifti-fd, cifti-projection-cleaned, volume-projection) every original column is
-  identical cell for cell, as text; new columns are `statmind_spike_NNN` and `statmind_<method>_measure`
+  identical cell for cell, as text; the only new columns are `statmind_spike_NNN` (no measure column)
 - the incoming `regressors.json` entries (508 for ALB1, 150 for ds000102) are all kept with the same content;
   entries are added for the new columns only
-- the DVARS and FD measure columns are `n/a` at timepoint 1
+- `report/html/measure.tsv` holds the measure per timepoint; for DVARS and FD it is `n/a` at timepoint 1
 - `report/index.html` shows `html/measure.png`, which exists; `report/html/index.html` is the same page from
   inside the folder; both list the flagged timepoints and the citations
 - cleaned CIFTI: intent 3002 (dtseries), 168 x 91282, time step 1.5 s, same as the input; its values match a

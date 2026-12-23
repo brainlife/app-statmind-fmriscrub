@@ -20,6 +20,16 @@ cutoff_text <- function(result) {
   }
 }
 
+# The measure used for flagging, one row per timepoint (NA written as n/a). It is a QC score, not a
+# regressor, so it lives in the report and not in regressors.tsv.
+write_measure <- function(measure, flag, method, dir = file.path("report", "html")) {
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  tab <- data.frame(timepoint = seq_along(flag), measure = as.numeric(measure), flagged = as.integer(flag))
+  names(tab)[2] <- paste0(method, "_measure")
+  write.table(tab, file.path(dir, "measure.tsv"), sep = "\t", quote = FALSE, row.names = FALSE, na = "n/a")
+  invisible(dir)
+}
+
 # brainlife's report/html output: report/index.html is the page, report/html/ holds the plot and
 # a copy of the page that works from inside the folder (as in the other brainlife QC Apps).
 write_report <- function(result, dir = "report") {
@@ -27,6 +37,7 @@ write_report <- function(result, dir = "report") {
   dir.create(html_dir, showWarnings = FALSE, recursive = TRUE)
   flag <- result$flag
   idx <- which(flag)
+  write_measure(result$measure, flag, result$method, html_dir)
   grDevices::png(file.path(html_dir, "measure.png"), width = 900, height = 400)
   plot(seq_along(result$measure), result$measure, type = "l", xlab = "Timepoint",
        ylab = paste(result$method, "measure"), main = "Outlyingness over time")
@@ -41,7 +52,7 @@ write_report <- function(result, dir = "report") {
   cit_items <- paste0("<li>", cit, "</li>", collapse = "\n")
   version <- as.character(utils::packageVersion("fMRIscrub"))
   warn <- if (half_flagged(flag)) paste0("<p><strong>Warning:</strong> ", HALF_MSG, "</p>") else ""
-  page <- function(img) paste0(
+  page <- function(img, tsv) paste0(
     "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>fMRIscrub report</title></head><body>\n",
     "<h1>Outlier timepoints (fMRIscrub)</h1>\n",
     "<p>Outlying timepoints were flagged with the fMRIscrub R package (version ", version,
@@ -51,10 +62,10 @@ write_report <- function(result, dir = "report") {
     "<li>Cutoff: ", html_escape(cutoff_text(result)), "</li>\n",
     "<li>Flagged timepoints: ", length(idx), " of ", length(flag), "</li>\n",
     "<li>Flagged timepoint numbers (1-based): ", if (length(idx)) paste(idx, collapse = ", ") else "none", "</li>\n",
-    "</ul>\n<img src=\"", img, "\" alt=\"Measure over time\">\n",
+    "</ul>\n<p><a href=\"", tsv, "\">Download the measure table</a> (timepoint, measure, flagged)</p>\n<img src=\"", img, "\" alt=\"Measure over time\">\n",
     "<h2>References</h2>\n<ul>\n", cit_items, "\n</ul>\n</body></html>\n")
-  writeLines(page("html/measure.png"), file.path(dir, "index.html"))
-  writeLines(page("measure.png"), file.path(html_dir, "index.html"))
+  writeLines(page("html/measure.png", "html/measure.tsv"), file.path(dir, "index.html"))
+  writeLines(page("measure.png", "measure.tsv"), file.path(html_dir, "index.html"))
   invisible(dir)
 }
 

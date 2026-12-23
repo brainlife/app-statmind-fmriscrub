@@ -29,13 +29,14 @@ that wraps the package is maintained by the brainlife.io team.
    - `DVARS`: the DVARS outlier rule with its dual cutoff (DPD and ZD).
    - `FD`: framewise displacement, computed from the six motion parameters, above `fd_cutoff` (needs the regressors input).
 3. Writes the regressors table: **every column that came in, unchanged** (each cell copied exactly as written),
-   plus one `statmind_spike_NNN` column per flagged timepoint (the number is the timepoint, counted from 1) and a
-   `statmind_<method>_measure` column with the measure used for flagging. The `regressors.json` description that
+   plus one `statmind_spike_NNN` column per flagged timepoint (the number is the timepoint, counted from 1). The
+   measure used for flagging is not a regressor, so it is not in this table; it is in the report (step 4). The `regressors.json` description that
    came with the table (for example fMRIPrep's CompCor details) is kept as it is, with entries added for the new
    columns. If the table already has `statmind_*` columns from an earlier run of this App, they are replaced by
-   this run's columns, and the run's messages say so. DVARS and FD have no value at the first timepoint, so their
-   measure column is `n/a` there, as in fMRIPrep.
-4. Writes an HTML report with the method, the cutoff, the flagged timepoints, the plot, and the citations.
+   this run's columns, and the run's messages say so.
+4. Writes an HTML report with the method, the cutoff, the flagged timepoints, the plot, the citations, and
+   `measure.tsv` (columns `timepoint`, counted from 1, `<method>_measure` and `flagged`, 0 or 1; DVARS and FD have no
+   value at the first timepoint, so it is `n/a` there, as in fMRIPrep).
 5. Optionally (`write_cleaned`) writes the data with slow drifts, the spikes and, when the regressors table has
    all six motion columns (`trans_x`, `trans_y`, `trans_z`, `rot_x`, `rot_y`, `rot_z`), motion regressed out, or
    with the flagged timepoints dropped (`drop_flagged`). The mean intensity of each location is kept.
@@ -55,8 +56,8 @@ Give exactly one of the CIFTI or the `bold`+`mask` pair.
 
 | Output | Datatype | Contents |
 |---|---|---|
-| `regressors` | `neuro/regressors` | `regressors.tsv` and `regressors.json`: the incoming columns, the spike columns, the measure column. Tags `statmind`, `fmriscrub`; `meta` has the method, the number flagged and the number of timepoints. |
-| `report` | `report/html` | `index.html` (the page), and `html/` with `measure.png` and a copy of the page |
+| `regressors` | `neuro/regressors` | `regressors.tsv` and `regressors.json`: the incoming columns and the spike columns (no measure column). Tags `statmind`, `fmriscrub`; `meta` has the method, the number flagged and the number of timepoints. |
+| `report` | `report/html` | `index.html` (the page), and `html/` with `measure.png`, `measure.tsv` (the measure per timepoint) and a copy of the page |
 | `cifti_cleaned` (optional) | `neuro/cifti`, datatype tags `dtseries`, `scrubbed` and the resolution (`91k`, `32k` or `170k`, read from the file, else taken from the input) | `cifti.nii`, with `write_cleaned` and CIFTI input |
 | `bold_cleaned` (optional) | volume BOLD (`neuro/func/task`), datatype tag `scrubbed` | `bold.nii.gz` (float32), with `write_cleaned` and volume input |
 
@@ -71,6 +72,11 @@ Give exactly one of the CIFTI or the `bold`+`mask` pair.
 | `drop_flagged` | `false` | In the cleaned data, remove the flagged timepoints instead of regressing them out |
 
 ## Using the regressors later
+
+Apps that read `neuro/regressors` regress out every column of `regressors.tsv`. For that reason the table holds
+only nuisance regressors: the columns that came in (fMRIPrep's confounds, passed through unchanged, so a
+downstream App may need to select the ones it wants) and our `statmind_spike_NNN` columns, which are ready to
+use as they are. The outlyingness measure is a QC score and lives in `report/html/measure.tsv`.
 
 The regressors are meant to be given to the model you fit afterwards (for example a GLM or a connectivity model),
 as extra columns of the design, so the model accounts for the outlying timepoints while it estimates everything else.

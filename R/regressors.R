@@ -1,10 +1,11 @@
 # Build and write the regressors table: incoming columns unchanged (cell text kept exactly), plus one
-# spike column per flagged timepoint and the measure used for flagging.
+# spike column per flagged timepoint. Every column is meant to be regressed out by later Apps, so the
+# measure used for flagging is not here; it goes to the report (write_measure in report.R).
 
 # raw: the incoming table read with load_confounds_raw (all character), or NULL.
 # Columns named statmind_* come from an earlier run of this App; they are replaced by the new ones
 # and their names are kept in attr(out, "dropped").
-build_regressors <- function(raw, flag, method = "projection", measure = NULL) {
+build_regressors <- function(raw, flag, method = "projection") {
   n <- length(flag)
   out <- if (is.null(raw)) data.frame(row.names = seq_len(n)) else raw
   dropped <- grep("^statmind_", names(out), value = TRUE)
@@ -15,7 +16,6 @@ build_regressors <- function(raw, flag, method = "projection", measure = NULL) {
     colnames(spikes) <- sprintf("statmind_spike_%03d", idx)
     out <- cbind(out, as.data.frame(spikes))
   }
-  if (!is.null(measure)) out[[paste0("statmind_", method, "_measure")]] <- as.numeric(measure)
   attr(out, "dropped") <- dropped
   out
 }
@@ -40,12 +40,9 @@ write_regressors <- function(df, method, cutoff, dir = "regressors", sidecar = N
   }
   if (length(meta)) meta <- meta[!startsWith(names(meta), "statmind_")]
   for (col in grep("^statmind_", names(df), value = TRUE)) {
-    meta[[col]] <- list(Description = if (startsWith(col, "statmind_spike_")) {
-      sprintf("Spike regressor (1 at timepoint %d, 0 elsewhere) for a timepoint flagged as an outlier by %s.",
-              as.integer(sub("statmind_spike_", "", col)), how)
-    } else {
-      sprintf("Outlyingness measure per timepoint used for flagging, from %s.", how)
-    })
+    meta[[col]] <- list(Description = sprintf(
+      "Spike regressor (1 at timepoint %d, 0 elsewhere) for a timepoint flagged as an outlier by %s.",
+      as.integer(sub("statmind_spike_", "", col)), how))
   }
   if (!length(meta)) meta <- structure(list(), names = character())
   jsonlite::write_json(meta, file.path(dir, "regressors.json"), auto_unbox = TRUE, pretty = TRUE,

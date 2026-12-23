@@ -22,7 +22,7 @@ Register first as a private App, run it on the CHIASM ALB1 objects in `real-run.
 | `regressors` | `neuro/regressors` | `statmind`, `fmriscrub` (set by `product.json`) | no | `regressors/` |
 | `report` | `report/html` | | no | `html/` |
 | `cifti_cleaned` | `neuro/cifti` | `dtseries`, `scrubbed`, resolution tag of the input (set by `product.json`) | yes | `cifti_cleaned/cifti.nii` |
-| `bold_cleaned` | `neuro/func/task` (the closest fit: a 4D BOLD run; `neuro/func/bold` is not a brainlife datatype) | `scrubbed` | yes | `bold_cleaned/bold.nii.gz`; to confirm when registering |
+| `bold_cleaned` | `neuro/func/task` (the closest fit for a 4D BOLD run) | `scrubbed` | yes | `bold_cleaned/bold.nii.gz`; to confirm when registering |
 
 ## Config
 

@@ -24,9 +24,9 @@ The method authors are the StatMIND lab. This App only wraps their package for b
 1. Reads the BOLD data (CIFTI dtseries, or a NIfTI BOLD run and its mask) and, if given, the regressors (confounds) table.
 2. Flags outlying timepoints with the chosen method:
    - `projection`: projection scrubbing. Each timepoint's outlyingness comes from a data-driven projection of
-     the data, and the cutoff is chosen from the data (the `cutoff` setting is the multiple used by the method).
+     the data, and the cutoff is a multiple (`cutoff`) of the median leverage.
    - `DVARS`: the DVARS outlier rule with its dual cutoff (DPD and ZD).
-   - `FD`: framewise displacement above `fd_cutoff` (needs the regressors input).
+   - `FD`: framewise displacement, computed from the six motion parameters, above `fd_cutoff` (needs the regressors input).
 3. Writes the regressors table: **every column that came in, unchanged**, plus one `statmind_spike_NNN` column
    per flagged timepoint (the number is the timepoint, counted from 1) and a `statmind_<method>_measure` column
    with the measure used for flagging.
@@ -41,7 +41,7 @@ The method authors are the StatMIND lab. This App only wraps their package for b
 | `cifti` | `neuro/cifti` with tag `dtseries` | one of `cifti` or `bold`+`mask` | A timeseries. Maps (dscalar, dlabel, a one-timepoint file) are refused with a clear message. |
 | `bold` | `neuro/func/task` | with `mask` | Volume BOLD run (4D). |
 | `mask` | `neuro/mask` | with `bold` | Brain mask in the same space as `bold`. |
-| `regressors` | `neuro/regressors` | for `FD`; otherwise optional | One row per timepoint, as written by fMRIPrep. FD needs a `framewise_displacement` column. Rows must match the timepoints. |
+| `regressors` | `neuro/regressors` | for `FD`; otherwise optional | One row per timepoint, as written by fMRIPrep. FD needs the six motion columns `trans_x`, `trans_y`, `trans_z`, `rot_x`, `rot_y`, `rot_z` (computed by fMRIscrub). Rows must match the timepoints. |
 
 Give exactly one of the CIFTI or the `bold`+`mask` pair.
 
@@ -82,7 +82,7 @@ are in [docs/real-run.md](docs/real-run.md).
 |---|---|---|
 | `projection` | 16 of 168 | 1, 2, 3, 5 at the start, 126 and 128 to 134, and 165 to 168 |
 | `DVARS` | 0 of 168 | Dual cutoff: DPD > 5 and ZD > 3.43 |
-| `FD` (cutoff 0.4) | 0 of 168 | The largest framewise displacement in the run is 0.18 mm |
+| `FD` (cutoff 0.4) | 0 of 168 | The largest framewise displacement column value in the run is 0.18 mm |
 
 Projection scrubbing flags timepoints that FD and DVARS do not, which is why it is the default: the run moves
 little (no timepoint over 0.18 mm), but the data still hold outlying timepoints at the start and the end.

@@ -106,9 +106,10 @@ test_that("regressors_out = spikes gives only spike columns, with their JSON ent
   expect_true(file.exists(file.path(r$wd, "report", "html", "measure.tsv")))
 })
 
-test_that("regressors_out = spikes with nothing flagged: empty file and a warning", {
+test_that("regressors_out = spikes with nothing flagged: one constant column and a warning", {
   r <- run_app(regressors_out = "spikes", cutoff = 1e6)
-  expect_equal(file.size(file.path(r$wd, "regressors", "regressors.tsv")), 0, info = r$out)
+  lines <- readLines(file.path(r$wd, "regressors", "regressors.tsv"))
+  expect_equal(lines, c("statmind_no_flagged_timepoints", rep("1", 60)), info = r$out)
   prod <- jsonlite::read_json(file.path(r$wd, "product.json"))
   w <- Filter(function(m) m$type == "warning", prod$brainlife)
   expect_true(any(grepl("No timepoints were flagged", vapply(w, function(m) m$msg, ""))))

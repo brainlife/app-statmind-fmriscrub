@@ -182,8 +182,10 @@ bold_cleaned/bold.nii.gz       with write_cleaned and volume input
 product.json           messages, datatype tags and meta for brainlife.io
 ```
 
-With `regressors_out = spikes` and no flagged timepoint, `regressors.tsv` is an empty file (a table with no
-columns is not valid TSV) and the run carries a warning.
+With `regressors_out = spikes` and no flagged timepoint, `regressors.tsv` has one column,
+`statmind_no_flagged_timepoints`, with a 1 in every row (an empty file is not a valid brainlife output, and a table
+with no columns breaks downstream Apps). Regressing it out only removes the mean, the same as giving no confounds.
+The run carries a warning.
 
 ### How the outputs are made
 
@@ -254,8 +256,8 @@ Downstream Apps read a `neuro/regressors` table in one of two ways, and `regress
   threshold.
 - **Apps that regress out every column** need a short table, so use `regressors_out = spikes`. Example:
   [Connectivity Gradients](https://doi.org/10.25663/brainlife.app.574), with inputs `neuro/surface/data` (the
-  fMRIPrep surface output) and `neuro/regressors` (optional). It skips an empty regressors file, so a run with no
-  flagged timepoint goes through without confounds.
+  fMRIPrep surface output) and `neuro/regressors` (optional). When no timepoint is flagged, the table is the
+  single constant column, which only removes the mean, so the run goes through as if there were no confounds.
 
 Why it matters, on one run: the Connectivity Gradients App was run locally three times on CHIASM subject ALB1,
 run 4 (168 timepoints; fMRIPrep's confounds table has 216 columns):
@@ -297,7 +299,7 @@ And these warnings appear in the task log without stopping the run:
 
 - **More than half of the timepoints were flagged.** The cutoff or the data may need a closer look; open the
   report.
-- **No timepoints were flagged, so there are no spike regressors: regressors.tsv is empty.** Only with
+- **No timepoints were flagged, so there are no spike regressors: regressors.tsv holds one constant column.** Only with
   `regressors_out = spikes`; the measure is still in the report.
 
 Memory grows with the number of timepoints. Measured on a 91k-grayordinate CIFTI with `projection` and

@@ -16,7 +16,12 @@ build_regressors <- function(raw, flag, method = "projection", regressors_out = 
     colnames(spikes) <- sprintf("statmind_spike_%03d", idx)
     out <- cbind(out, as.data.frame(spikes))
   }
-  if (regressors_out == "spikes") out <- out[, grep("^statmind_spike_", names(out)), drop = FALSE]
+  if (regressors_out == "spikes") {
+    out <- out[, grep("^statmind_spike_", names(out)), drop = FALSE]
+    # Nothing flagged: the validator rejects an empty file and Apps fail on a header-only table, so
+    # write one constant column. Regressing it out only removes the mean, as no confounds would.
+    if (!length(idx)) out <- data.frame(statmind_no_flagged_timepoints = rep(1, n))
+  }
   attr(out, "dropped") <- dropped
   out
 }
@@ -27,13 +32,6 @@ write_regressors <- function(df, method, cutoff, dir = "regressors", sidecar = N
                             regressors_out = "all") {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   if (regressors_out == "spikes") sidecar <- NULL  # only our own columns are kept
-  if (ncol(df) == 0) {
-    # nothing to regress out: a TSV with no columns is not valid, so write an empty file (Apps that
-    # check for a non-empty file skip it) and an empty sidecar
-    file.create(file.path(dir, "regressors.tsv"))
-    writeLines("{}", file.path(dir, "regressors.json"))
-    return(invisible(dir))
-  }
   write.table(df, file.path(dir, "regressors.tsv"), sep = "\t", quote = FALSE,
               row.names = FALSE, na = "n/a")
   num <- function(x) format(signif(x, 3), trim = TRUE)
@@ -50,9 +48,13 @@ write_regressors <- function(df, method, cutoff, dir = "regressors", sidecar = N
   }
   if (length(meta)) meta <- meta[!startsWith(names(meta), "statmind_")]
   for (col in grep("^statmind_", names(df), value = TRUE)) {
-    meta[[col]] <- list(Description = sprintf(
-      "Spike regressor (1 at timepoint %d, 0 elsewhere) for a timepoint flagged as an outlier by %s.",
-      as.integer(sub("statmind_spike_", "", col)), how))
+    meta[[col]] <- list(Description = if (col == "statmind_no_flagged_timepoints") {
+      sprintf(paste0("Constant column of 1s, written because no timepoints were flagged as outliers by %s. ",
+                     "Regressing it out only removes the mean."), how)
+    } else {
+      sprintf("Spike regressor (1 at timepoint %d, 0 elsewhere) for a timepoint flagged as an outlier by %s.",
+              as.integer(sub("statmind_spike_", "", col)), how)
+    })
   }
   if (!length(meta)) meta <- structure(list(), names = character())
   jsonlite::write_json(meta, file.path(dir, "regressors.json"), auto_unbox = TRUE, pretty = TRUE,

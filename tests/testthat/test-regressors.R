@@ -130,12 +130,17 @@ test_that("spikes mode keeps only the spike columns and their sidecar entries", 
   expect_equal(names(js), names(out))
 })
 
-test_that("spikes mode with nothing flagged writes an empty TSV and an empty sidecar", {
+test_that("spikes mode with nothing flagged writes one constant column and its sidecar entry", {
   raw <- load_confounds_raw(fake_confounds(10))
   out <- build_regressors(raw, rep(FALSE, 10), regressors_out = "spikes")
-  expect_equal(ncol(out), 0)
+  expect_equal(names(out), "statmind_no_flagged_timepoints")
+  expect_equal(out$statmind_no_flagged_timepoints, rep(1, 10))
   d <- tempfile("reg-none")
   write_regressors(out, "projection", 4, dir = d, regressors_out = "spikes")
-  expect_equal(file.size(file.path(d, "regressors.tsv")), 0)
-  expect_equal(trimws(paste(readLines(file.path(d, "regressors.json")), collapse = "")), "{}")
+  lines <- readLines(file.path(d, "regressors.tsv"))
+  expect_equal(lines, c("statmind_no_flagged_timepoints", rep("1", 10)))
+  js <- jsonlite::read_json(file.path(d, "regressors.json"))
+  expect_equal(names(js), "statmind_no_flagged_timepoints")
+  expect_match(js[[1]]$Description, "no timepoints were flagged")
+  expect_match(js[[1]]$Description, "mean")
 })

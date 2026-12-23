@@ -93,8 +93,8 @@ write_product <- function(result, cfg, path = "product.json", config_path = "con
   if (half_flagged(flag)) msgs[[length(msgs) + 1]] <- list(type = "warning", msg = HALF_MSG)
   if (regressors_out == "spikes" && n == 0) {
     msgs[[length(msgs) + 1]] <- list(type = "warning", msg = paste0(
-      "No timepoints were flagged, so there are no spike regressors: regressors.tsv is empty. ",
-      "The measure table is still in the report."))
+      "No timepoints were flagged, so there are no spike regressors: regressors.tsv holds one constant column ",
+      "(statmind_no_flagged_timepoints), which only removes the mean. The measure table is still in the report."))
   }
   if (length(dropped)) {
     msgs[[length(msgs) + 1]] <- list(type = "info", msg = paste0(

@@ -50,10 +50,18 @@ load_bold <- function(cfg) {
     }
     xii <- ciftiTools::read_cifti(cfg$cifti, brainstructures = info$cifti$brainstructures)
     X <- t(as.matrix(xii))
+    if (nrow(X) < 2) {
+      stop("The cifti input needs a timeseries, but this dtseries file has only ", nrow(X),
+           " timepoint, so it is a map, not a timeseries.", call. = FALSE)
+    }
     return(list(X = X, xifti = xii, nifti = NULL, mask = NULL, n_time = nrow(X)))
   }
   img <- RNifti::readNifti(cfg$bold)
-  if (length(dim(img)) != 4) stop("The bold input must be a 4D volume.", call. = FALSE)
+  if (length(dim(img)) < 4 || dim(img)[4] < 2) {
+    stop("The bold input needs a timeseries, but this NIfTI file has ",
+         if (length(dim(img)) < 4) 1 else dim(img)[4],
+         " volume, so it is a map, not a timeseries.", call. = FALSE)
+  }
   mask <- RNifti::readNifti(cfg$mask)
   if (!identical(as.integer(dim(mask))[1:3], as.integer(dim(img))[1:3])) {
     stop("The mask and the bold volume have different dimensions.", call. = FALSE)

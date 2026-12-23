@@ -78,3 +78,17 @@ test_that("check_lengths names both lengths on mismatch", {
   expect_true(check_lengths(50, load_confounds(fake_confounds(50))))
   expect_true(check_lengths(50, NULL))
 })
+
+test_that("load_bold refuses a single-timepoint dtseries", {
+  p <- fake_dtseries(1)
+  expect_error(load_bold(list(cifti = p)), "needs a timeseries")
+  expect_error(load_bold(list(cifti = p)), "dtseries")
+})
+
+test_that("load_bold refuses a single-volume NIfTI", {
+  mp <- tempfile(fileext = ".nii.gz"); RNifti::writeNifti(array(1L, c(4, 4, 3)), mp)
+  for (arr in list(array(rnorm(48), c(4, 4, 3)), array(rnorm(48), c(4, 4, 3, 1)))) {
+    bp <- tempfile(fileext = ".nii.gz"); RNifti::writeNifti(arr, bp)
+    expect_error(load_bold(list(bold = bp, mask = mp)), "needs a timeseries")
+  }
+})

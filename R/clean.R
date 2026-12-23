@@ -42,7 +42,7 @@ write_cleaned <- function(cleaned, loaded) {
     file.rename(tmp, "cifti_cleaned/cifti.nii")
   } else {
     dir.create("bold_cleaned", showWarnings = FALSE, recursive = TRUE)
-    RNifti::writeNifti(cleaned, "bold_cleaned/bold.nii.gz")
+    RNifti::writeNifti(cleaned, "bold_cleaned/bold.nii.gz", datatype = "float")
   }
   invisible(TRUE)
 }

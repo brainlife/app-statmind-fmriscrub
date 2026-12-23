@@ -10,13 +10,16 @@ confounds <- load_confounds(cfg$regressors)
 check_lengths(bold$n_time, confounds)
 
 result <- flag_timepoints(bold$X, confounds, cfg$method, cfg$cutoff, cfg$fd_cutoff)
-regs <- build_regressors(confounds, result$flag, cfg$method, result$measure)
-write_regressors(regs, cfg$method, result$cutoff)
+regs <- build_regressors(load_confounds_raw(cfg$regressors), result$flag, cfg$method, result$measure)
+write_regressors(regs, cfg$method, result$cutoff, sidecar = sidecar_path(cfg$regressors))
+dropped <- attr(regs, "dropped")
+rm(regs)
 
 if (cfg$write_cleaned) {
   cleaned <- clean_bold(bold, confounds, result$flag, cfg$drop_flagged)
   write_cleaned(cleaned, bold)
+  rm(cleaned)
 }
 
 write_report(result)
-write_product(result, cfg)
+write_product(result, cfg, resolution = bold$resolution, dropped = dropped)

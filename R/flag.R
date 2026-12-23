@@ -21,8 +21,11 @@ flag_timepoints <- function(X, confounds, method, cutoff = 4, fd_cutoff = 0.4) {
     },
     stop("Unknown method '", method, "'.", call. = FALSE)
   )
+  measure <- as.numeric(res$measure)
+  # DVARS and FD compare each timepoint with the one before, so the first has no value (n/a, as in fMRIPrep).
+  if (method %in% c("DVARS", "FD")) measure[1] <- NA
   cutoff <- res$cutoff
   storage.mode(cutoff) <- "double"  # keeps names (DPD, ZD for DVARS)
-  list(method = method, measure = as.numeric(res$measure), flag = as.logical(res$flag),
+  list(method = method, measure = measure, flag = as.logical(res$flag),
        cutoff = cutoff)
 }

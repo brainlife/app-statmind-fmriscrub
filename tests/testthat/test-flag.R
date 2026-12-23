@@ -42,3 +42,15 @@ test_that("DVARS keeps the named cutoffs", {
   r <- flag_timepoints(planted(), NULL, "DVARS", 4, 0.4)
   expect_equal(names(r$cutoff), c("DPD", "ZD"))
 })
+
+test_that("DVARS and FD measures are n/a (NA) at the first timepoint, projection is not", {
+  d <- flag_timepoints(planted(), NULL, "DVARS", 4, 0.4)
+  expect_true(is.na(d$measure[1]))
+  expect_false(anyNA(d$measure[-1]))
+  conf <- load_confounds(fake_confounds(60))
+  f <- flag_timepoints(matrix(0, 60, 2), conf, "FD", 4, 0.4)
+  expect_true(is.na(f$measure[1]))
+  expect_false(anyNA(f$measure[-1]))
+  p <- flag_timepoints(planted(), NULL, "projection", 4, 0.4)
+  expect_false(is.na(p$measure[1]))
+})

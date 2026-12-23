@@ -32,9 +32,32 @@ read_app_config <- function(path = "config.json") {
     stop("method must be projection, DVARS or FD (got '", paste(cfg$method, collapse = ","), "').", call. = FALSE)
   }
   if (cfg$method == "FD" && is.null(cfg$regressors)) {
-    stop("FD needs the regressors input (a TSV with a framewise_displacement column).", call. = FALSE)
+    stop("FD needs the regressors input (a TSV with the six motion columns ",
+         "trans_x, trans_y, trans_z, rot_x, rot_y, rot_z).", call. = FALSE)
   }
   cfg
+}
+
+# Short name of a CIFTI intent code (NIfTI-2 intent codes for CIFTI-2).
+CIFTI_KINDS <- c("3001" = "dconn", "3002" = "dtseries", "3003" = "pconn", "3004" = "ptseries",
+                 "3006" = "dscalar", "3007" = "dlabel", "3008" = "pscalar")
+cifti_kind <- function(intent) {
+  kind <- CIFTI_KINDS[as.character(intent)]
+  if (is.na(kind)) paste("intent", intent) else unname(kind)
+}
+
+# Resolution tag from the file itself: 32k mesh with subcortex is 91k grayordinates, 59k mesh with
+# subcortex is 170k, 32k mesh without subcortex is 32k. Anything else gives the fallback (the input's tag).
+resolution_tag <- function(xii, fallback = NULL) {
+  res <- unique(stats::na.omit(ciftiTools::infer_resolution(xii)))
+  res <- res[res > 0]
+  sub <- !is.null(xii$data$subcort)
+  if (length(res) == 1) {
+    if (res == 32492 && sub) return("91k")
+    if (res == 59292 && sub) return("170k")
+    if (res == 32492 && !sub) return("32k")
+  }
+  fallback
 }
 
 # Returns X as a T x V matrix, plus the xifti or nifti/mask needed to write results back.
@@ -43,9 +66,7 @@ load_bold <- function(cfg) {
     info <- ciftiTools::info_cifti(cfg$cifti)
     intent <- info$cifti$intent
     if (!identical(as.integer(intent), 3002L)) {
-      kind <- switch(as.character(intent), "3006" = "dscalar", "3007" = "dlabel", "3003" = "dconn",
-                     paste("intent", intent))
-      stop("The cifti input needs a timeseries (dtseries) file, but this is a ", kind,
+      stop("The cifti input needs a timeseries (dtseries) file, but this is a ", cifti_kind(intent),
            " file. Please give the BOLD dtseries, not a map.", call. = FALSE)
     }
     xii <- ciftiTools::read_cifti(cfg$cifti, brainstructures = info$cifti$brainstructures)
@@ -54,7 +75,8 @@ load_bold <- function(cfg) {
       stop("The cifti input needs a timeseries, but this dtseries file has only ", nrow(X),
            " timepoint, so it is a map, not a timeseries.", call. = FALSE)
     }
-    return(list(X = X, xifti = xii, nifti = NULL, mask = NULL, n_time = nrow(X)))
+    return(list(X = X, xifti = xii, nifti = NULL, mask = NULL, n_time = nrow(X),
+                resolution = resolution_tag(xii)))
   }
   img <- RNifti::readNifti(cfg$bold)
   if (length(dim(img)) < 4 || dim(img)[4] < 2) {
@@ -76,6 +98,13 @@ load_bold <- function(cfg) {
 load_confounds <- function(path) {
   if (is.null(path)) return(NULL)
   read.delim(path, na.strings = "n/a", check.names = FALSE)
+}
+
+# The same table with every cell kept as the exact text in the file, for the pass-through copy.
+load_confounds_raw <- function(path) {
+  if (is.null(path)) return(NULL)
+  read.delim(path, colClasses = "character", na.strings = character(), check.names = FALSE,
+             quote = "", comment.char = "", strip.white = FALSE)
 }
 
 check_lengths <- function(n_time, confounds) {

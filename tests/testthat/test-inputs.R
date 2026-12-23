@@ -31,6 +31,9 @@ test_that("read_app_config rejects an unknown method", {
 
 test_that("method FD needs regressors", {
   expect_error(read_app_config(write_config(cifti = "a", method = "FD")), "FD needs the regressors input")
+  expect_error(read_app_config(write_config(cifti = "a", method = "FD")), "trans_x, trans_y, trans_z, rot_x, rot_y, rot_z")
+  err <- tryCatch(read_app_config(write_config(cifti = "a", method = "FD")), error = conditionMessage)
+  expect_false(grepl("framewise_displacement", err))
   cfg <- read_app_config(write_config(cifti = "a", method = "FD", regressors = "r.tsv"))
   expect_equal(cfg$method, "FD")
 })
@@ -91,4 +94,32 @@ test_that("load_bold refuses a single-volume NIfTI", {
     bp <- tempfile(fileext = ".nii.gz"); RNifti::writeNifti(arr, bp)
     expect_error(load_bold(list(bold = bp, mask = mp)), "needs a timeseries")
   }
+})
+
+test_that("cifti_kind names each CIFTI intent", {
+  kinds <- c("3001" = "dconn", "3002" = "dtseries", "3003" = "pconn", "3004" = "ptseries",
+             "3006" = "dscalar", "3007" = "dlabel", "3008" = "pscalar")
+  for (code in names(kinds)) expect_equal(cifti_kind(as.integer(code)), kinds[[code]])
+  expect_equal(cifti_kind(3099L), "intent 3099")
+})
+
+test_that("resolution_tag reads the mesh from the file, else falls back", {
+  b91 <- load_bold(list(cifti = fake_dtseries_91k(5)))
+  expect_equal(b91$resolution, "91k")
+  b32 <- load_bold(list(cifti = fake_dtseries(5)))
+  expect_equal(b32$resolution, "32k")
+  small <- ciftiTools::as.xifti(cortexL = matrix(1, 100, 2), cortexR = matrix(1, 100, 2))
+  expect_null(resolution_tag(small))
+  expect_equal(resolution_tag(small, fallback = "170k"), "170k")
+})
+
+test_that("load_confounds_raw keeps every cell as written", {
+  p <- tempfile(fileext = ".tsv")
+  writeLines(c("a\tb\tc", "n/a\t0.100000\t1e-3", "-0\t007\t 2"), p)
+  raw <- load_confounds_raw(p)
+  expect_equal(names(raw), c("a", "b", "c"))
+  expect_equal(raw$a, c("n/a", "-0"))
+  expect_equal(raw$b, c("0.100000", "007"))
+  expect_equal(raw$c, c("1e-3", " 2"))
+  expect_null(load_confounds_raw(NULL))
 })

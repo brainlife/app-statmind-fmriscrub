@@ -46,12 +46,13 @@ cifti_kind <- function(intent) {
   if (is.na(kind)) paste("intent", intent) else unname(kind)
 }
 
-# Resolution tag from the file itself: 32k mesh with subcortex is 91k grayordinates, 59k mesh with
-# subcortex is 170k, 32k mesh without subcortex is 32k. Anything else gives the fallback (the input's tag).
-resolution_tag <- function(xii, fallback = NULL) {
-  res <- unique(stats::na.omit(ciftiTools::infer_resolution(xii)))
+# Resolution tag from the file itself (a xifti, or the info_cifti of a file): 32k mesh with subcortex
+# is 91k grayordinates, 59k mesh with subcortex is 170k, 32k mesh without subcortex is 32k. Anything
+# else gives the fallback (the input's tag).
+resolution_tag <- function(x, fallback = NULL) {
+  res <- unique(stats::na.omit(ciftiTools::infer_resolution(x)))
   res <- res[res > 0]
-  sub <- !is.null(xii$data$subcort)
+  sub <- !is.null(x$data$subcort) || "subcortical" %in% x$cifti$brainstructures
   if (length(res) == 1) {
     if (res == 32492 && sub) return("91k")
     if (res == 59292 && sub) return("170k")
@@ -60,23 +61,57 @@ resolution_tag <- function(xii, fallback = NULL) {
   fallback
 }
 
-# Returns X as a T x V matrix, plus the xifti or nifti/mask needed to write results back.
+wb_command <- function() ciftiTools::ciftiTools.getOption("wb_path")
+
+run_wb <- function(args) {
+  out <- suppressWarnings(system2(wb_command(), args, stdout = TRUE, stderr = TRUE))
+  if (!is.null(attr(out, "status")) && attr(out, "status") != 0) {
+    stop("Connectome Workbench failed: ", paste(out, collapse = "\n"), call. = FALSE)
+  }
+  invisible(out)
+}
+
+# Reads a dtseries as a T x V matrix in the file's own grayordinate order. Workbench converts it to a
+# plain NIfTI (rows spread over the first three dimensions, zero padded); writing goes back the same
+# way (write_cleaned), so the order never changes and no large intermediate copies are made.
+read_dtseries_matrix <- function(path) {
+  V <- RNifti::niftiHeader(path)$dim[7]
+  fake <- tempfile(fileext = ".nii")
+  on.exit(unlink(fake))
+  run_wb(c("-cifti-convert", "-to-nifti", shQuote(path), shQuote(fake)))
+  img <- RNifti::readNifti(fake, internal = TRUE)
+  d <- dim(img)
+  X <- matrix(0, d[4], V)
+  for (t in seq_len(d[4])) X[t, ] <- as.vector(img[, , , t])[seq_len(V)]
+  list(X = X, fake_dim = d[1:3])
+}
+
+# Returns X as a T x V matrix, plus what is needed to write results back (the cifti template, or the
+# nifti and mask).
 load_bold <- function(cfg) {
   if (!is.null(cfg$cifti)) {
-    info <- ciftiTools::info_cifti(cfg$cifti)
+    # brainlife names every neuro/cifti file cifti.nii; ciftiTools warns about the name, then uses the
+    # intent code. Those two naming warnings are expected here and are muffled.
+    info <- withCallingHandlers(ciftiTools::info_cifti(cfg$cifti), warning = function(w) {
+      if (grepl("not named as a CIFTI|is not yet supported by ciftiTools", conditionMessage(w))) {
+        invokeRestart("muffleWarning")
+      }
+    })
     intent <- info$cifti$intent
     if (!identical(as.integer(intent), 3002L)) {
       stop("The cifti input needs a timeseries (dtseries) file, but this is a ", cifti_kind(intent),
            " file. Please give the BOLD dtseries, not a map.", call. = FALSE)
     }
-    xii <- ciftiTools::read_cifti(cfg$cifti, brainstructures = info$cifti$brainstructures)
-    X <- t(as.matrix(xii))
+    m <- read_dtseries_matrix(cfg$cifti)
+    X <- m$X
     if (nrow(X) < 2) {
       stop("The cifti input needs a timeseries, but this dtseries file has only ", nrow(X),
            " timepoint, so it is a map, not a timeseries.", call. = FALSE)
     }
-    return(list(X = X, xifti = xii, nifti = NULL, mask = NULL, n_time = nrow(X),
-                resolution = resolution_tag(xii)))
+    cifti <- list(path = cfg$cifti, fake_dim = m$fake_dim,
+                  time_step = info$cifti$time_step, time_start = info$cifti$time_start)
+    return(list(X = X, cifti = cifti, nifti = NULL, mask = NULL, n_time = nrow(X),
+                resolution = resolution_tag(info)))
   }
   img <- RNifti::readNifti(cfg$bold)
   if (length(dim(img)) < 4 || dim(img)[4] < 2) {
@@ -92,7 +127,7 @@ load_bold <- function(cfg) {
   n_time <- dim(img)[4]
   X <- matrix(0, nrow = n_time, ncol = sum(mask))
   for (t in seq_len(n_time)) X[t, ] <- img[, , , t][mask]
-  list(X = X, xifti = NULL, nifti = img, mask = mask, n_time = n_time)
+  list(X = X, cifti = NULL, nifti = img, mask = mask, n_time = n_time)
 }
 
 load_confounds <- function(path) {

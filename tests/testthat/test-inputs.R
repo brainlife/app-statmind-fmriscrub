@@ -44,7 +44,8 @@ test_that("load_bold reads a dtseries as T x V", {
   expect_equal(b$n_time, 50)
   expect_equal(nrow(b$X), 50)
   expect_true(ncol(b$X) > 1000)
-  expect_false(is.null(b$xifti))
+  expect_equal(ncol(b$X), 2 * 32492)
+  expect_equal(b$cifti$path, cfg$cifti)
   expect_null(b$nifti)
 })
 
@@ -64,7 +65,7 @@ test_that("load_bold reads a volume with a mask as T x V", {
   expect_equal(dim(b$X), c(20, sum(mask)))
   expect_equal(unname(b$X[5, 1]), img[2, 2, 1, 5], tolerance = 1e-5)
   expect_equal(sum(b$mask), sum(mask))
-  expect_null(b$xifti)
+  expect_null(b$cifti)
 })
 
 test_that("load_confounds reads n/a as NA", {
@@ -101,6 +102,16 @@ test_that("cifti_kind names each CIFTI intent", {
              "3006" = "dscalar", "3007" = "dlabel", "3008" = "pscalar")
   for (code in names(kinds)) expect_equal(cifti_kind(as.integer(code)), kinds[[code]])
   expect_equal(cifti_kind(3099L), "intent 3099")
+})
+
+test_that("load_bold keeps the file's values (Workbench layout read back correctly)", {
+  p <- fake_dtseries_91k(6)
+  xii <- ciftiTools::read_cifti(p, brainstructures = c("left", "right", "subcortical"))
+  b <- load_bold(list(cifti = p))
+  expect_equal(dim(b$X), c(6, 2 * 32492 + 8))
+  # cortex comes first in both orders; the values must match exactly (float32 data).
+  expect_equal(b$X[, 1:(2 * 32492)], t(as.matrix(xii))[, 1:(2 * 32492)], tolerance = 1e-6)
+  expect_equal(sort(b$X[3, ]), sort(t(as.matrix(xii))[3, ]), tolerance = 1e-6)
 })
 
 test_that("resolution_tag reads the mesh from the file, else falls back", {

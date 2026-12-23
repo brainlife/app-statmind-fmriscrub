@@ -1,0 +1,124 @@
+[![Abcdspec-compliant](https://img.shields.io/badge/ABCD_Spec-v1.1-green.svg)](https://github.com/brain-life/abcd-spec)
+
+# fMRIscrub outlier timepoints (StatMIND lab)
+
+Finds the timepoints of an fMRI run that are outliers (for example because of a head movement) with the
+[fMRIscrub](https://github.com/mandymejia/fMRIscrub) R package from the StatMIND lab (Amanda Mejia, Indiana
+University). It flags the outlying timepoints and gives you back a **regressors** file with one "spike" column for
+each flagged timepoint, a **report** with a plot of the outlyingness over time, and, if you ask for it, a
+**cleaned copy** of the data.
+
+The method authors are the StatMIND lab. This App only wraps their package for brainlife.io.
+
+## At a glance
+
+| | |
+|---|---|
+| Container | `brainlife/statmind-r:2027.01` (R with fMRIscrub 0.15.2, ciftiTools and Connectome Workbench) |
+| Methods | `projection` (default), `DVARS`, `FD` |
+| Works on | a CIFTI dtseries (for example fMRIPrep surface output), or a volume BOLD run with its brain mask |
+| Resources | 4 cores, 10 GB, up to 2 hours (a 168-timepoint, 91k-grayordinate run takes seconds to a minute) |
+
+## What it does
+
+1. Reads the BOLD data (CIFTI dtseries, or a NIfTI BOLD run and its mask) and, if given, the regressors (confounds) table.
+2. Flags outlying timepoints with the chosen method:
+   - `projection`: projection scrubbing. Each timepoint's outlyingness comes from a data-driven projection of
+     the data, and the cutoff is chosen from the data (the `cutoff` setting is the multiple used by the method).
+   - `DVARS`: the DVARS outlier rule with its dual cutoff (DPD and ZD).
+   - `FD`: framewise displacement above `fd_cutoff` (needs the regressors input).
+3. Writes the regressors table: **every column that came in, unchanged**, plus one `statmind_spike_NNN` column
+   per flagged timepoint (the number is the timepoint, counted from 1) and a `statmind_<method>_measure` column
+   with the measure used for flagging.
+4. Writes an HTML report with the method, the cutoff, the flagged timepoints, the plot, and the citations.
+5. Optionally (`write_cleaned`) writes the data with slow drifts, motion and the spikes regressed out, or with
+   the flagged timepoints dropped (`drop_flagged`). The mean intensity of each location is kept.
+
+## Inputs
+
+| Input | Datatype | Required | Notes |
+|---|---|---|---|
+| `cifti` | `neuro/cifti` with tag `dtseries` | one of `cifti` or `bold`+`mask` | A timeseries. Maps (dscalar, dlabel, a one-timepoint file) are refused with a clear message. |
+| `bold` | `neuro/func/task` | with `mask` | Volume BOLD run (4D). |
+| `mask` | `neuro/mask` | with `bold` | Brain mask in the same space as `bold`. |
+| `regressors` | `neuro/regressors` | for `FD`; otherwise optional | One row per timepoint, as written by fMRIPrep. FD needs a `framewise_displacement` column. Rows must match the timepoints. |
+
+Give exactly one of the CIFTI or the `bold`+`mask` pair.
+
+## Outputs
+
+| Output | Datatype | Contents |
+|---|---|---|
+| `regressors` | `neuro/regressors` | `regressors.tsv` and `regressors.json`: the incoming columns, the spike columns, the measure column. Tags `statmind`, `fmriscrub`; `meta` has the method, the number flagged and the number of timepoints. |
+| `report` | `report/html` | `index.html` and `measure.png` |
+| `cifti_cleaned` (optional) | `neuro/cifti`, tags `dtseries`, `scrubbed` and the resolution of the input | `cifti.nii`, with `write_cleaned` and CIFTI input |
+| `bold_cleaned` (optional) | volume BOLD (`neuro/func/task`) | `bold.nii.gz`, with `write_cleaned` and volume input |
+
+## Settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `method` | `projection` | `projection`, `DVARS` or `FD` |
+| `cutoff` | `4` | Cutoff multiple for projection scrubbing |
+| `fd_cutoff` | `0.4` | FD cutoff in mm (used by `FD`) |
+| `write_cleaned` | `false` | Also write the cleaned data |
+| `drop_flagged` | `false` | In the cleaned data, remove the flagged timepoints instead of regressing them out |
+
+## Using the regressors later
+
+The regressors are meant to be given to the model you fit afterwards (for example a GLM or a connectivity model),
+as extra columns of the design, so the model accounts for the outlying timepoints while it estimates everything else.
+This is better than regressing noise out of the data first and fitting the model on the cleaned copy, which
+removes degrees of freedom a second time without telling the model. The cleaned output is there for the cases
+that need cleaned data, and is off by default.
+
+## Example results
+
+Subject ALB1, run 4, from the openly published CHIASM dataset on brainlife.io (fMRIPrep surface output: a
+91k-grayordinate dtseries with 168 timepoints and its regressors table). Details of the objects and commands
+are in [docs/real-run.md](docs/real-run.md).
+
+| Method | Flagged timepoints | Notes |
+|---|---|---|
+| `projection` | 16 of 168 | 1, 2, 3, 5 at the start, 126 and 128 to 134, and 165 to 168 |
+| `DVARS` | 0 of 168 | Dual cutoff: DPD > 5 and ZD > 3.43 |
+| `FD` (cutoff 0.4) | 0 of 168 | The largest framewise displacement in the run is 0.18 mm |
+
+Projection scrubbing flags timepoints that FD and DVARS do not, which is why it is the default: the run moves
+little (no timepoint over 0.18 mm), but the data still hold outlying timepoints at the start and the end.
+
+Projection scrubbing on ALB1 (red points are flagged, dashed line is the cutoff):
+
+![projection measure for ALB1](docs/images/measure-projection-ALB1-run4.png)
+
+DVARS on the same run (nothing crosses the cutoff):
+
+![DVARS measure for ALB1](docs/images/measure-DVARS-ALB1-run4.png)
+
+The volume path was also run on public data, sub-01 of OpenNeuro ds000102 (flanker task, fMRIPrep
+derivatives): 10 of 146 timepoints flagged with `projection`.
+
+## Running locally
+
+```
+cat > config.json <<'JSON'
+{"cifti": "bold.dtseries.nii", "regressors": "regressors.tsv", "method": "projection"}
+JSON
+./main      # needs singularity; or: docker run --rm -v $PWD:/w -w /w brainlife/statmind-r:2027.01 Rscript /path/to/run.R
+```
+
+Tests: `Rscript -e 'testthat::test_dir("tests/testthat")'` inside the container.
+
+## Authors and citations
+
+fMRIscrub is developed by the StatMIND lab: Amanda Mejia (author, maintainer), John Muschelli, Damon Pham, with
+contributions from Daniel McDonald and Fatma Parlak. Please cite (as given by `citation("fMRIscrub")`):
+
+> Mejia AF, Nebel MB, Eloyan A, Caffo B, Lindquist MA (2017). PCA leverage: outlier detection for
+> high-dimensional functional magnetic resonance imaging data. *Biostatistics*, 18(3), 521-536.
+> https://doi.org/10.1093/biostatistics/kxw050
+
+> Pham DD, McDonald D, Ding L, Nebel MB, Mejia A (2023). Less is more: balancing noise reduction and data
+> retention in fMRI with data-driven scrubbing. *NeuroImage*, 119972.
+
+The same citations are printed in every report.

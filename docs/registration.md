@@ -4,7 +4,11 @@ Register first as a private App, run it on the CHIASM ALB1 objects in `real-run.
 
 - Name: `app-statmind-fmriscrub`
 - Container: `brainlife/statmind-r:2027.01` (singularity `docker://brainlife/statmind-r:2027.01`)
-- Entry point: `main` (resources 4 cores, 10 GB, 2 hours)
+- Entry point: `main` (resources 4 cores, 16 GB, 2 hours)
+- License: GPL-3 (same as fMRIscrub)
+- Authors / contributors: the method and the fMRIscrub R package are by the StatMIND lab (Amanda Mejia, with
+  John Muschelli, Damon Pham, Daniel McDonald and Fatma Parlak); the brainlife App is maintained by the
+  brainlife.io team.
 
 ## Inputs
 
@@ -19,10 +23,14 @@ Register first as a private App, run it on the CHIASM ALB1 objects in `real-run.
 
 | id | Datatype | Tags | Optional | Notes |
 |---|---|---|---|---|
-| `regressors` | `neuro/regressors` | `statmind`, `fmriscrub` (set by `product.json`) | no | `regressors/` |
-| `report` | `report/html` | | no | `html/` |
-| `cifti_cleaned` | `neuro/cifti` | `dtseries`, `scrubbed`, resolution tag of the input (set by `product.json`) | yes | `cifti_cleaned/cifti.nii` |
-| `bold_cleaned` | `neuro/func/task` (the closest fit for a 4D BOLD run) | `scrubbed` | yes | `bold_cleaned/bold.nii.gz`; to confirm when registering |
+| `regressors` | `neuro/regressors` | object tags `statmind`, `fmriscrub` (set by `product.json`) | no | `regressors/regressors.tsv`, `regressors/regressors.json` |
+| `report` | `report/html` | | no | `report/index.html`, `report/html/` (plot and page copy) |
+| `cifti_cleaned` | `neuro/cifti` | static datatype tags `dtseries`, `scrubbed`; `product.json` adds the resolution datatype tag (`91k`, `32k` or `170k`) | yes | `cifti_cleaned/cifti.nii` |
+| `bold_cleaned` | `neuro/func/task` (the closest fit for a 4D BOLD run) | static datatype tag `scrubbed` | yes | `bold_cleaned/bold.nii.gz`; to confirm when registering |
+
+Each output is archived by brainlife from the folder named after its id (`regressors/`, `report/`,
+`cifti_cleaned/`, `bold_cleaned/`). `product.json` sets `datatype_tags` (and object `tags` `statmind`,
+`fmriscrub`) per output.
 
 ## Config
 

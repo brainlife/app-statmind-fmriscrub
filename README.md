@@ -18,7 +18,7 @@ that wraps the package is maintained by the brainlife.io team.
 | Container | `brainlife/statmind-r:2027.01` (R with fMRIscrub 0.15.2, ciftiTools and Connectome Workbench) |
 | Methods | `projection` (default), `DVARS`, `FD` |
 | Works on | a CIFTI dtseries (for example fMRIPrep surface output), or a volume BOLD run with its brain mask |
-| Resources | 4 cores, 10 GB, up to 2 hours (a 168-timepoint, 91k-grayordinate run takes seconds to a minute) |
+| Resources | 4 cores, 16 GB, up to 2 hours (a 168-timepoint, 91k-grayordinate run takes seconds to a minute) |
 
 ## What it does
 
@@ -28,12 +28,17 @@ that wraps the package is maintained by the brainlife.io team.
      the data, and the cutoff is a multiple (`cutoff`) of the median leverage.
    - `DVARS`: the DVARS outlier rule with its dual cutoff (DPD and ZD).
    - `FD`: framewise displacement, computed from the six motion parameters, above `fd_cutoff` (needs the regressors input).
-3. Writes the regressors table: **every column that came in, unchanged**, plus one `statmind_spike_NNN` column
-   per flagged timepoint (the number is the timepoint, counted from 1) and a `statmind_<method>_measure` column
-   with the measure used for flagging.
+3. Writes the regressors table: **every column that came in, unchanged** (each cell copied exactly as written),
+   plus one `statmind_spike_NNN` column per flagged timepoint (the number is the timepoint, counted from 1) and a
+   `statmind_<method>_measure` column with the measure used for flagging. The `regressors.json` description that
+   came with the table (for example fMRIPrep's CompCor details) is kept as it is, with entries added for the new
+   columns. If the table already has `statmind_*` columns from an earlier run of this App, they are replaced by
+   this run's columns, and the run's messages say so. DVARS and FD have no value at the first timepoint, so their
+   measure column is `n/a` there, as in fMRIPrep.
 4. Writes an HTML report with the method, the cutoff, the flagged timepoints, the plot, and the citations.
-5. Optionally (`write_cleaned`) writes the data with slow drifts, motion and the spikes regressed out, or with
-   the flagged timepoints dropped (`drop_flagged`). The mean intensity of each location is kept.
+5. Optionally (`write_cleaned`) writes the data with slow drifts, the spikes and, when the regressors table has
+   all six motion columns (`trans_x`, `trans_y`, `trans_z`, `rot_x`, `rot_y`, `rot_z`), motion regressed out, or
+   with the flagged timepoints dropped (`drop_flagged`). The mean intensity of each location is kept.
 
 ## Inputs
 
@@ -51,9 +56,9 @@ Give exactly one of the CIFTI or the `bold`+`mask` pair.
 | Output | Datatype | Contents |
 |---|---|---|
 | `regressors` | `neuro/regressors` | `regressors.tsv` and `regressors.json`: the incoming columns, the spike columns, the measure column. Tags `statmind`, `fmriscrub`; `meta` has the method, the number flagged and the number of timepoints. |
-| `report` | `report/html` | `index.html` and `measure.png` |
-| `cifti_cleaned` (optional) | `neuro/cifti`, tags `dtseries`, `scrubbed` and the resolution of the input | `cifti.nii`, with `write_cleaned` and CIFTI input |
-| `bold_cleaned` (optional) | volume BOLD (`neuro/func/task`) | `bold.nii.gz`, with `write_cleaned` and volume input |
+| `report` | `report/html` | `index.html` (the page), and `html/` with `measure.png` and a copy of the page |
+| `cifti_cleaned` (optional) | `neuro/cifti`, datatype tags `dtseries`, `scrubbed` and the resolution (`91k`, `32k` or `170k`, read from the file, else taken from the input) | `cifti.nii`, with `write_cleaned` and CIFTI input |
+| `bold_cleaned` (optional) | volume BOLD (`neuro/func/task`), datatype tag `scrubbed` | `bold.nii.gz` (float32), with `write_cleaned` and volume input |
 
 ## Settings
 
@@ -83,10 +88,10 @@ are in [docs/real-run.md](docs/real-run.md).
 |---|---|---|
 | `projection` | 16 of 168 | 1, 2, 3, 5 at the start, 126 and 128 to 134, and 165 to 168 |
 | `DVARS` | 0 of 168 | Dual cutoff: DPD > 5 and ZD > 3.43 |
-| `FD` (cutoff 0.4) | 0 of 168 | The largest framewise displacement column value in the run is 0.18 mm |
+| `FD` (cutoff 0.4) | 0 of 168 | The FD computed by fMRIscrub peaks at 0.18 mm on this run |
 
-On this run projection flagged 16 timepoints where DVARS and FD flagged none (the run moves little, no
-timepoint over 0.18 mm). Projection is the default because it is fMRIscrub's data-driven method and the default
+On this run projection flagged 16 timepoints where DVARS and FD flagged none (the run moves little: FD stays
+at or below 0.18 mm). Projection is the default because it is fMRIscrub's data-driven method and the default
 method of the package's `IDvols()`; see Pham et al. (2023), cited below, for data-driven scrubbing.
 
 Projection scrubbing on ALB1 (red points are flagged, dashed line is the cutoff):
@@ -94,12 +99,20 @@ Projection scrubbing on ALB1 (red points are flagged, dashed line is the cutoff)
 ![projection measure for ALB1](docs/images/measure-projection-ALB1-run4.png)
 
 DVARS on the same run. The plot shows the DVARS value per timepoint (DVARS is undefined for the first timepoint,
-shown as 0). Flagging uses the Dual rule on DPD and ZD (values in the report), and no timepoint met both here:
+so the line starts at the second). Flagging uses the Dual rule on DPD and ZD (values in the report), and no timepoint met both here:
 
 ![DVARS measure for ALB1](docs/images/measure-DVARS-ALB1-run4.png)
 
 The volume path was also run on public data, sub-01 of OpenNeuro ds000102 (flanker task, fMRIPrep
-derivatives): 10 of 146 timepoints flagged with `projection`.
+derivatives): 10 of 146 timepoints flagged with `projection`, with the cleaned volume written. Details are in
+[docs/real-run.md](docs/real-run.md).
+
+## Memory
+
+Memory grows with the number of timepoints. Measured on a 91k-grayordinate CIFTI with `projection` and
+`write_cleaned`: about 1.4 GB at 168 timepoints (real data), 2.5 GB at 300 and 3.0 to 3.3 GB at 400 (synthetic data);
+numbers are in [docs/real-run.md](docs/real-run.md). The App asks for 16 GB, which by linear extrapolation covers
+runs up to about 1200 timepoints. Very long runs, especially with `write_cleaned`, need more memory.
 
 ## Running locally
 
@@ -110,7 +123,11 @@ JSON
 ./main      # needs singularity; or: docker run --rm -v $PWD:/w -w /w brainlife/statmind-r:2027.01 Rscript /path/to/run.R
 ```
 
-Tests: `Rscript -e 'testthat::test_dir("tests/testthat")'` inside the container.
+Tests: `Rscript -e 'testthat::test_dir("tests/testthat", load_helpers = TRUE)'` inside the container.
+
+## License
+
+GPL-3, like fMRIscrub (see [LICENSE](LICENSE)).
 
 ## Authors and citations
 

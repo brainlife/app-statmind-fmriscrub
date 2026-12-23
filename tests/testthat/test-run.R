@@ -33,7 +33,7 @@ test_that("write_cleaned adds a dtseries cifti_cleaned output tagged with the re
   r <- run_app(write_cleaned = TRUE)
   f <- file.path(r$wd, "cifti_cleaned", "cifti.nii")
   expect_true(file.exists(f), info = r$out)
-  expect_equal(as.integer(ciftiTools::info_cifti(f)$cifti$intent), 3002L)
+  expect_equal(as.integer(RNifti::niftiHeader(f)$intent_code), 3002L)
   prod <- jsonlite::read_json(file.path(r$wd, "product.json"))
   expect_equal(unlist(prod$cifti_cleaned$tags), c("dtseries", "scrubbed", "91k"))
 })

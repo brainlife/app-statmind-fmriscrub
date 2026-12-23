@@ -6,7 +6,7 @@ MOTION_COLS <- c("trans_x", "trans_y", "trans_z", "rot_x", "rot_y", "rot_z")
 clean_bold <- function(loaded, confounds, flag, drop = FALSE) {
   X <- loaded$X
   n <- nrow(X)
-  design <- fMRItools::dct_bases(n, 4)
+  design <- cbind(1, fMRItools::dct_bases(n, 4))  # intercept + slow drifts
   if (!is.null(confounds) && all(MOTION_COLS %in% names(confounds))) {
     design <- cbind(design, as.matrix(confounds[, MOTION_COLS]))
   }
@@ -17,7 +17,9 @@ clean_bold <- function(loaded, confounds, flag, drop = FALSE) {
   } else if (any(flag)) {
     design <- cbind(design, fMRIscrub::flags2spikes(which(flag), n))
   }
-  Y <- qr.resid(qr(design), X)  # T' x V
+  # Add back each location's mean over the kept (unflagged) timepoints so BOLD intensity is preserved.
+  kept_mean <- colMeans(if (drop) X else X[!flag, , drop = FALSE])
+  Y <- sweep(qr.resid(qr(design), X), 2, kept_mean, "+")  # T' x V
   if (!is.null(loaded$xifti)) {
     return(ciftiTools::newdata_xifti(loaded$xifti, t(Y)))
   }

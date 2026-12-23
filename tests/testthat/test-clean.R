@@ -15,12 +15,15 @@ test_that("drop = TRUE removes the flagged timepoints", {
   expect_equal(ncol(as.matrix(out)), 58)
 })
 
-test_that("drop = FALSE keeps all timepoints and zeroes the flagged ones", {
+test_that("drop = FALSE keeps all timepoints, flagged ones equal the kept mean, kept means preserved", {
   loaded <- make_loaded(60)
+  loaded$X <- loaded$X + 1000  # BOLD-like baseline
   flag <- rep(FALSE, 60); flag[c(10, 30)] <- TRUE
   conf <- load_confounds(fake_confounds(60))
   out <- clean_bold(loaded, conf, flag, drop = FALSE)
-  m <- as.matrix(out)
-  expect_equal(ncol(m), 60)
-  expect_true(all(abs(m[, flag]) < 1e-8))
+  m <- t(as.matrix(out))  # T x V
+  kept_mean <- colMeans(loaded$X[!flag, ])
+  expect_equal(nrow(m), 60)
+  for (t in which(flag)) expect_true(all(abs(m[t, ] - kept_mean) < 1e-6))
+  expect_true(all(abs(colMeans(m[!flag, ]) - kept_mean) < 1e-6))
 })

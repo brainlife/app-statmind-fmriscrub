@@ -1,0 +1,13 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  testthat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the testthat suite in the App image
+        run: |
+          docker run --rm --platform linux/amd64 -v "$PWD:/app" -w /app brainlife/statmind-r:2027.01 \
+            Rscript -e 'testthat::test_dir("tests/testthat", load_helpers = TRUE, stop_on_failure = TRUE)'

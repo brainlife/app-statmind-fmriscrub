@@ -1,0 +1,80 @@
+source("../../R/inputs.R")
+
+test_that("read_app_config returns the defaults for a cifti-only config", {
+  cfg <- read_app_config(write_config(cifti = "a.dtseries.nii", `_inputs` = list(1)))
+  expect_equal(cfg$cifti, "a.dtseries.nii")
+  expect_null(cfg$bold)
+  expect_null(cfg$mask)
+  expect_null(cfg$regressors)
+  expect_equal(cfg$method, "projection")
+  expect_equal(cfg$cutoff, 4)
+  expect_equal(cfg$fd_cutoff, 0.4)
+  expect_false(cfg$write_cleaned)
+  expect_false(cfg$drop_flagged)
+})
+
+test_that("read_app_config accepts bold plus mask", {
+  cfg <- read_app_config(write_config(bold = "b.nii.gz", mask = "m.nii.gz"))
+  expect_equal(cfg$bold, "b.nii.gz")
+  expect_equal(cfg$mask, "m.nii.gz")
+})
+
+test_that("read_app_config needs exactly one input kind", {
+  expect_error(read_app_config(write_config(cifti = "a", bold = "b", mask = "m")), "exactly one of")
+  expect_error(read_app_config(write_config(method = "DVARS")), "exactly one of")
+  expect_error(read_app_config(write_config(bold = "b")), "exactly one of")
+})
+
+test_that("read_app_config rejects an unknown method", {
+  expect_error(read_app_config(write_config(cifti = "a", method = "foo")), "projection, DVARS or FD")
+})
+
+test_that("method FD needs regressors", {
+  expect_error(read_app_config(write_config(cifti = "a", method = "FD")), "FD needs the regressors input")
+  cfg <- read_app_config(write_config(cifti = "a", method = "FD", regressors = "r.tsv"))
+  expect_equal(cfg$method, "FD")
+})
+
+test_that("load_bold reads a dtseries as T x V", {
+  cfg <- list(cifti = fake_dtseries(50))
+  b <- load_bold(cfg)
+  expect_equal(b$n_time, 50)
+  expect_equal(nrow(b$X), 50)
+  expect_true(ncol(b$X) > 1000)
+  expect_false(is.null(b$xifti))
+  expect_null(b$nifti)
+})
+
+test_that("load_bold refuses a dscalar with a clear message", {
+  expect_error(load_bold(list(cifti = fake_dscalar())), "needs a timeseries")
+  expect_error(load_bold(list(cifti = fake_dscalar())), "dscalar")
+})
+
+test_that("load_bold reads a volume with a mask as T x V", {
+  set.seed(4)
+  img <- array(rnorm(4 * 4 * 3 * 20), c(4, 4, 3, 20))
+  mask <- array(FALSE, c(4, 4, 3)); mask[2:3, 2:3, ] <- TRUE
+  bp <- tempfile(fileext = ".nii.gz"); mp <- tempfile(fileext = ".nii.gz")
+  RNifti::writeNifti(img, bp); RNifti::writeNifti(mask * 1L, mp)
+  b <- load_bold(list(bold = bp, mask = mp))
+  expect_equal(b$n_time, 20)
+  expect_equal(dim(b$X), c(20, sum(mask)))
+  expect_equal(unname(b$X[5, 1]), img[2, 2, 1, 5], tolerance = 1e-5)
+  expect_equal(sum(b$mask), sum(mask))
+  expect_null(b$xifti)
+})
+
+test_that("load_confounds reads n/a as NA", {
+  conf <- load_confounds(fake_confounds(50))
+  expect_equal(nrow(conf), 50)
+  expect_true(is.na(conf$framewise_displacement[1]))
+  expect_null(load_confounds(NULL))
+})
+
+test_that("check_lengths names both lengths on mismatch", {
+  conf <- load_confounds(fake_confounds(49))
+  expect_error(check_lengths(50, conf), "50 timepoints")
+  expect_error(check_lengths(50, conf), "49 rows")
+  expect_true(check_lengths(50, load_confounds(fake_confounds(50))))
+  expect_true(check_lengths(50, NULL))
+})

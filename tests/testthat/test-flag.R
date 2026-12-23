@@ -37,3 +37,8 @@ test_that("pure noise gives no DVARS flags", {
   r <- flag_timepoints(X, NULL, "DVARS", 4, 0.4)
   expect_equal(sum(r$flag), 0)
 })
+
+test_that("DVARS keeps the named cutoffs", {
+  r <- flag_timepoints(planted(), NULL, "DVARS", 4, 0.4)
+  expect_equal(names(r$cutoff), c("DPD", "ZD"))
+})

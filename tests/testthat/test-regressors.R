@@ -46,3 +46,15 @@ test_that("write_regressors keeps n/a and documents every statmind column", {
     expect_match(js[[col]]$Description, "4")
   }
 })
+
+test_that("DVARS description names both cutoffs and the Dual rule", {
+  flag <- rep(FALSE, 10); flag[3] <- TRUE
+  out <- build_regressors(NULL, flag, method = "DVARS", measure = rnorm(10))
+  d <- file.path(tempdir(), "reg-dvars")
+  write_regressors(out, "DVARS", c(DPD = 5, ZD = 3.13906), dir = d)
+  js <- jsonlite::read_json(file.path(d, "regressors.json"))
+  desc <- js$statmind_spike_003$Description
+  expect_match(desc, "DPD > 5")
+  expect_match(desc, "ZD > 3.14")
+  expect_match(desc, "Dual")
+})

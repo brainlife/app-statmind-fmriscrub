@@ -21,6 +21,8 @@ flag_timepoints <- function(X, confounds, method, cutoff = 4, fd_cutoff = 0.4) {
     },
     stop("Unknown method '", method, "'.", call. = FALSE)
   )
+  cutoff <- res$cutoff
+  storage.mode(cutoff) <- "double"  # keeps names (DPD, ZD for DVARS)
   list(method = method, measure = as.numeric(res$measure), flag = as.logical(res$flag),
-       cutoff = as.numeric(res$cutoff))
+       cutoff = cutoff)
 }

@@ -20,7 +20,8 @@ read_app_config <- function(path = "config.json") {
     cutoff = as.numeric(get("cutoff", 4)),
     fd_cutoff = as.numeric(get("fd_cutoff", 0.4)),
     write_cleaned = isTRUE(as.logical(get("write_cleaned", FALSE))),
-    drop_flagged = isTRUE(as.logical(get("drop_flagged", FALSE)))
+    drop_flagged = isTRUE(as.logical(get("drop_flagged", FALSE))),
+    regressors_out = get("regressors_out", "all")
   )
   has_cifti <- !is.null(cfg$cifti)
   has_vol <- !is.null(cfg$bold) && !is.null(cfg$mask)
@@ -30,6 +31,9 @@ read_app_config <- function(path = "config.json") {
   }
   if (!(length(cfg$method) == 1 && cfg$method %in% METHODS)) {
     stop("method must be projection, DVARS or FD (got '", paste(cfg$method, collapse = ","), "').", call. = FALSE)
+  }
+  if (!(length(cfg$regressors_out) == 1 && cfg$regressors_out %in% c("all", "spikes"))) {
+    stop("regressors_out must be all or spikes (got '", paste(cfg$regressors_out, collapse = ","), "').", call. = FALSE)
   }
   if (cfg$method == "FD" && is.null(cfg$regressors)) {
     stop("FD needs the regressors input (a TSV with the six motion columns ",

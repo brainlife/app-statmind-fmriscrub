@@ -134,3 +134,9 @@ test_that("load_confounds_raw keeps every cell as written", {
   expect_equal(raw$c, c("1e-3", " 2"))
   expect_null(load_confounds_raw(NULL))
 })
+
+test_that("regressors_out defaults to all, accepts spikes, rejects other values", {
+  expect_equal(read_app_config(write_config(cifti = "a"))$regressors_out, "all")
+  expect_equal(read_app_config(write_config(cifti = "a", regressors_out = "spikes"))$regressors_out, "spikes")
+  expect_error(read_app_config(write_config(cifti = "a", regressors_out = "some")), "regressors_out must be all or spikes")
+})

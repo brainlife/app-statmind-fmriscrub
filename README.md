@@ -68,6 +68,7 @@ Give exactly one of the CIFTI or the `bold`+`mask` pair.
 | `method` | `projection` | `projection`, `DVARS` or `FD` |
 | `cutoff` | `4` | Cutoff multiple for projection scrubbing |
 | `fd_cutoff` | `0.4` | FD cutoff in mm (used by `FD`) |
+| `regressors_out` | `all` | `all`: incoming columns plus spike columns. `spikes`: only the `statmind_spike_NNN` columns (empty file if nothing is flagged). See "Feeding other Apps" |
 | `write_cleaned` | `false` | Also write the cleaned data |
 | `drop_flagged` | `false` | In the cleaned data, remove the flagged timepoints instead of regressing them out |
 
@@ -83,6 +84,15 @@ as extra columns of the design, so the model accounts for the outlying timepoint
 This is better than regressing noise out of the data first and fitting the model on the cleaned copy, which
 removes degrees of freedom a second time without telling the model. The cleaned output is there for the cases
 that need cleaned data, and is off by default.
+
+## Feeding other Apps
+
+Downstream Apps read `neuro/regressors` in two ways. Use `regressors_out = all` (the default) for Apps that pick
+fMRIPrep columns by name, such as fMRI-to-matrix or fitlins: they find their columns and our spike columns.
+Use `regressors_out = spikes` for Apps that regress out every column, such as Connectivity Gradients: fMRIPrep
+tables can have hundreds of columns (216 for 168 timepoints in our CHIASM run), which would remove nearly all the
+signal. With `spikes` and no flagged timepoints, `regressors.tsv` is an empty file (a table with no columns is not
+valid) and `product.json` carries a warning; Apps that check for a non-empty file skip it.
 
 ## Example results
 

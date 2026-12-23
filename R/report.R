@@ -84,13 +84,18 @@ input_resolution_tags <- function(config_path = "config.json") {
 # resolution: the tag read from the file (load_bold), or NULL to use the input's tag.
 # dropped: statmind_* columns from an earlier run that were replaced.
 write_product <- function(result, cfg, path = "product.json", config_path = "config.json",
-                          resolution = NULL, dropped = character()) {
+                          resolution = NULL, dropped = character(), regressors_out = "all") {
   flag <- result$flag
   n <- sum(flag)
   msgs <- list(list(type = "info", msg = sprintf(
     "%d of %d timepoints flagged as outliers (method %s, cutoff %s).",
     n, length(flag), result$method, cutoff_text(result))))
   if (half_flagged(flag)) msgs[[length(msgs) + 1]] <- list(type = "warning", msg = HALF_MSG)
+  if (regressors_out == "spikes" && n == 0) {
+    msgs[[length(msgs) + 1]] <- list(type = "warning", msg = paste0(
+      "No timepoints were flagged, so there are no spike regressors: regressors.tsv is empty. ",
+      "The measure table is still in the report."))
+  }
   if (length(dropped)) {
     msgs[[length(msgs) + 1]] <- list(type = "info", msg = paste0(
       "The regressors input already had columns from an earlier fMRIscrub run; they were replaced by ",

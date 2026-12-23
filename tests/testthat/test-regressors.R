@@ -115,3 +115,27 @@ test_that("write_measure writes timepoint, measure (n/a where NA) and flagged", 
   expect_equal(tab$DVARS_measure[1], "n/a")
   expect_equal(tab$flagged, c("0", "1", "0"))
 })
+
+test_that("spikes mode keeps only the spike columns and their sidecar entries", {
+  p <- fake_confounds_with_sidecar(20)
+  flag <- rep(FALSE, 20); flag[c(4, 9)] <- TRUE
+  out <- build_regressors(load_confounds_raw(p), flag, regressors_out = "spikes")
+  expect_equal(names(out), c("statmind_spike_004", "statmind_spike_009"))
+  expect_equal(nrow(out), 20)
+  d <- tempfile("reg-spk")
+  write_regressors(out, "projection", 4, dir = d, sidecar = sub("\\.tsv$", ".json", p),
+                   regressors_out = "spikes")
+  expect_equal(strsplit(readLines(file.path(d, "regressors.tsv"), n = 1), "\t")[[1]], names(out))
+  js <- jsonlite::read_json(file.path(d, "regressors.json"))
+  expect_equal(names(js), names(out))
+})
+
+test_that("spikes mode with nothing flagged writes an empty TSV and an empty sidecar", {
+  raw <- load_confounds_raw(fake_confounds(10))
+  out <- build_regressors(raw, rep(FALSE, 10), regressors_out = "spikes")
+  expect_equal(ncol(out), 0)
+  d <- tempfile("reg-none")
+  write_regressors(out, "projection", 4, dir = d, regressors_out = "spikes")
+  expect_equal(file.size(file.path(d, "regressors.tsv")), 0)
+  expect_equal(trimws(paste(readLines(file.path(d, "regressors.json")), collapse = "")), "{}")
+})

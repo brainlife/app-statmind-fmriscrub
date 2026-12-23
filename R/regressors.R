@@ -5,7 +5,7 @@
 # raw: the incoming table read with load_confounds_raw (all character), or NULL.
 # Columns named statmind_* come from an earlier run of this App; they are replaced by the new ones
 # and their names are kept in attr(out, "dropped").
-build_regressors <- function(raw, flag, method = "projection") {
+build_regressors <- function(raw, flag, method = "projection", regressors_out = "all") {
   n <- length(flag)
   out <- if (is.null(raw)) data.frame(row.names = seq_len(n)) else raw
   dropped <- grep("^statmind_", names(out), value = TRUE)
@@ -16,14 +16,24 @@ build_regressors <- function(raw, flag, method = "projection") {
     colnames(spikes) <- sprintf("statmind_spike_%03d", idx)
     out <- cbind(out, as.data.frame(spikes))
   }
+  if (regressors_out == "spikes") out <- out[, grep("^statmind_spike_", names(out)), drop = FALSE]
   attr(out, "dropped") <- dropped
   out
 }
 
 # sidecar: the regressors.json that came with the input, if any. Its entries are kept as they are;
 # statmind_* entries from an earlier run are replaced by the new ones.
-write_regressors <- function(df, method, cutoff, dir = "regressors", sidecar = NULL) {
+write_regressors <- function(df, method, cutoff, dir = "regressors", sidecar = NULL,
+                            regressors_out = "all") {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  if (regressors_out == "spikes") sidecar <- NULL  # only our own columns are kept
+  if (ncol(df) == 0) {
+    # nothing to regress out: a TSV with no columns is not valid, so write an empty file (Apps that
+    # check for a non-empty file skip it) and an empty sidecar
+    file.create(file.path(dir, "regressors.tsv"))
+    writeLines("{}", file.path(dir, "regressors.json"))
+    return(invisible(dir))
+  }
   write.table(df, file.path(dir, "regressors.tsv"), sep = "\t", quote = FALSE,
               row.names = FALSE, na = "n/a")
   num <- function(x) format(signif(x, 3), trim = TRUE)

@@ -41,6 +41,7 @@ Each output is archived by brainlife from the folder named after its id (`regres
 | `fd_cutoff` | number | `0.4` |
 | `write_cleaned` | boolean | `false` |
 | `drop_flagged` | boolean | `false` |
+| `regressors_out` | select: `all`, `spikes` | `all` |
 
 Inputs arrive in `config.json` as file paths under the input ids above (`cifti`, `regressors`, `bold`, `mask`).
 After a successful run on brainlife.io, add the App id to the `neuro/cifti` record's `usage.inputs_of`

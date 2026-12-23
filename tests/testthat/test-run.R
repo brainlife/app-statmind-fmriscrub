@@ -1,6 +1,6 @@
 # Runs run.R as the App would: Rscript from a working directory holding config.json.
 run_app <- function(write_cleaned = FALSE, method = "projection", fd_cutoff = 0.4,
-                    cifti91k = FALSE, regressors = NULL, input_tags = list("91k")) {
+                    cifti91k = FALSE, regressors = NULL, input_tags = list("91k"), regressors_out = "all", cutoff = 4) {
   n <- 60
   path <- if (cifti91k) fake_dtseries_91k(n) else fake_dtseries(n)
   xii <- ciftiTools::read_cifti(path, brainstructures = ciftiTools::info_cifti(path)$cifti$brainstructures)
@@ -10,7 +10,7 @@ run_app <- function(write_cleaned = FALSE, method = "projection", fd_cutoff = 0.
   wd <- tempfile("app"); dir.create(wd)
   jsonlite::write_json(
     list(cifti = path, regressors = if (is.null(regressors)) fake_confounds(n) else regressors,
-         method = method, fd_cutoff = fd_cutoff, write_cleaned = write_cleaned,
+         method = method, cutoff = cutoff, fd_cutoff = fd_cutoff, regressors_out = regressors_out, write_cleaned = write_cleaned,
          `_inputs` = list(list(id = "cifti", datatype_tags = input_tags))),
     file.path(wd, "config.json"), auto_unbox = TRUE)
   run_r <- normalizePath("../../run.R")
@@ -93,4 +93,24 @@ test_that("DVARS measure table has n/a at timepoint 1", {
   expect_equal(nrow(m), 60)
   expect_equal(m$DVARS_measure[1], "n/a")
   expect_false(m$DVARS_measure[2] == "n/a")
+})
+
+test_that("regressors_out = spikes gives only spike columns, with their JSON entries", {
+  r <- run_app(regressors_out = "spikes", cutoff = 1)
+  hdr <- strsplit(readLines(file.path(r$wd, "regressors", "regressors.tsv"), n = 1), "\t")[[1]]
+  m <- read.delim(file.path(r$wd, "report", "html", "measure.tsv"))
+  expect_gt(sum(m$flagged), 0)
+  expect_equal(hdr, sprintf("statmind_spike_%03d", m$timepoint[m$flagged == 1]), info = r$out)
+  js <- jsonlite::read_json(file.path(r$wd, "regressors", "regressors.json"))
+  expect_equal(names(js), hdr)
+  expect_true(file.exists(file.path(r$wd, "report", "html", "measure.tsv")))
+})
+
+test_that("regressors_out = spikes with nothing flagged: empty file and a warning", {
+  r <- run_app(regressors_out = "spikes", cutoff = 1e6)
+  expect_equal(file.size(file.path(r$wd, "regressors", "regressors.tsv")), 0, info = r$out)
+  prod <- jsonlite::read_json(file.path(r$wd, "product.json"))
+  w <- Filter(function(m) m$type == "warning", prod$brainlife)
+  expect_true(any(grepl("No timepoints were flagged", vapply(w, function(m) m$msg, ""))))
+  expect_true(file.exists(file.path(r$wd, "report", "html", "measure.tsv")))
 })

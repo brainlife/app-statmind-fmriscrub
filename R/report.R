@@ -34,8 +34,8 @@ write_report <- function(result, dir = "html") {
   grDevices::dev.off()
 
   cit <- format(utils::citation("fMRIscrub"), style = "text")
-  cit <- html_escape(paste(cit, collapse = "\n"))
-  cit_items <- paste0("<li>", strsplit(cit, "\n\n", fixed = TRUE)[[1]], "</li>", collapse = "\n")
+  cit <- gsub("[_*]", "", html_escape(gsub("\n", " ", cit)))
+  cit_items <- paste0("<li>", cit, "</li>", collapse = "\n")
   version <- as.character(utils::packageVersion("fMRIscrub"))
   warn <- if (half_flagged(flag)) paste0("<p><strong>Warning:</strong> ", HALF_MSG, "</p>") else ""
   html <- paste0(

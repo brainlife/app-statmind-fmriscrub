@@ -8,7 +8,8 @@ University). It flags the outlying timepoints and gives you back a **regressors*
 each flagged timepoint, a **report** with a plot of the outlyingness over time, and, if you ask for it, a
 **cleaned copy** of the data.
 
-The method authors are the StatMIND lab. This App only wraps their package for brainlife.io.
+The method and the R package are by the StatMIND lab (Amanda Mejia), with many thanks to them. The brainlife App
+that wraps the package is maintained by the brainlife.io team.
 
 ## At a glance
 
@@ -84,14 +85,16 @@ are in [docs/real-run.md](docs/real-run.md).
 | `DVARS` | 0 of 168 | Dual cutoff: DPD > 5 and ZD > 3.43 |
 | `FD` (cutoff 0.4) | 0 of 168 | The largest framewise displacement column value in the run is 0.18 mm |
 
-Projection scrubbing flags timepoints that FD and DVARS do not, which is why it is the default: the run moves
-little (no timepoint over 0.18 mm), but the data still hold outlying timepoints at the start and the end.
+On this run projection flagged 16 timepoints where DVARS and FD flagged none (the run moves little, no
+timepoint over 0.18 mm). Projection is the default because it is fMRIscrub's data-driven method and the default
+method of the package's `IDvols()`; see Pham et al. (2023), cited below, for data-driven scrubbing.
 
 Projection scrubbing on ALB1 (red points are flagged, dashed line is the cutoff):
 
 ![projection measure for ALB1](docs/images/measure-projection-ALB1-run4.png)
 
-DVARS on the same run (nothing crosses the cutoff):
+DVARS on the same run. The plot shows the DVARS value per timepoint (DVARS is undefined for the first timepoint,
+shown as 0). Flagging uses the Dual rule on DPD and ZD (values in the report), and no timepoint met both here:
 
 ![DVARS measure for ALB1](docs/images/measure-DVARS-ALB1-run4.png)
 

@@ -1,0 +1,14 @@
+#!/bin/bash
+#PBS -l nodes=1:ppn=4,vmem=16gb,walltime=2:00:00
+#PBS -N app-statmind-fmriscrub
+
+# Memory: peak about 3 GB at 400 timepoints of a 91k CIFTI (docs/real-run.md); 16 GB covers about
+# 1200 timepoints by linear extrapolation. Longer runs need more.
+
+# brainlife.io runs this in the task directory, next to config.json.
+set -e
+
+IMAGE=docker://brainlife/statmind-r:2027.01
+
+# Call Rscript directly (no 'bash -c'): some clusters' singularity wrapper re-splits arguments.
+singularity exec -e "$IMAGE" Rscript "$(dirname "$0")/run.R"

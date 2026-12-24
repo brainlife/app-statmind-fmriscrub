@@ -1,0 +1,147 @@
+{
+  "spec": "brainlife-app/2.0",
+  "name": "fMRIscrub outlier timepoints",
+  "version": "initial-app",
+  "summary": "Flags outlying timepoints of an fMRI run with the fMRIscrub R package (projection scrubbing, DVARS or FD) and writes one spike regressor per flagged timepoint, an HTML report and, optionally, a cleaned copy of the data.",
+  "description": "Reads a CIFTI dtseries (for example fMRIPrep surface output) or a volume BOLD run with its brain mask, and optionally its regressors (confounds) table. Flags outlying timepoints with fMRIscrub's projection scrubbing (default), DVARS (dual cutoff) or framewise displacement. The regressors output keeps every incoming column unchanged and adds one statmind_spike_NNN column per flagged timepoint, or holds only the spike columns (regressors_out = spikes) for Apps that regress out every column. The spike regressors are meant to be added to the design of the model fitted later (GLM, connectivity); the cleaned copy is optional.",
+  "kind": "native",
+  "topics": ["fmri", "quality-control", "scrubbing", "motion", "cifti", "fmriscrub", "statmind"],
+  "inputs": [
+    {
+      "id": "cifti",
+      "datatype": "neuro/cifti",
+      "datatype_tags": ["dtseries"],
+      "optional": true,
+      "multi": false,
+      "description": "BOLD timeseries as a CIFTI dtseries, for example the fMRIPrep surface output.",
+      "requirements": "Give this or the bold + mask pair, not both. Must be a timeseries (dtseries with at least two timepoints); maps such as dscalar or dlabel are refused.",
+      "config_keys": ["cifti"]
+    },
+    {
+      "id": "regressors",
+      "datatype": "neuro/regressors",
+      "datatype_tags": [],
+      "optional": true,
+      "multi": false,
+      "description": "Regressors (confounds) table of the same run, one row per timepoint, as written by fMRIPrep.",
+      "requirements": "Required by method FD, which needs the columns trans_x, trans_y, trans_z, rot_x, rot_y, rot_z. The number of rows must equal the number of timepoints.",
+      "config_keys": ["regressors"]
+    },
+    {
+      "id": "bold",
+      "datatype": "neuro/func/task",
+      "datatype_tags": [],
+      "optional": true,
+      "multi": false,
+      "description": "Volume BOLD run (4D NIfTI).",
+      "requirements": "Give it together with mask, instead of cifti.",
+      "config_keys": ["bold"]
+    },
+    {
+      "id": "mask",
+      "datatype": "neuro/mask",
+      "datatype_tags": [],
+      "optional": true,
+      "multi": false,
+      "description": "Brain mask of the volume BOLD run.",
+      "requirements": "Same dimensions as bold.",
+      "config_keys": ["mask"]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "regressors",
+      "datatype": "neuro/regressors",
+      "datatype_tags": [],
+      "description": "regressors.tsv and regressors.json: the incoming columns unchanged plus one statmind_spike_NNN column per flagged timepoint (only the spike columns with regressors_out = spikes). Object tags statmind, fmriscrub."
+    },
+    {
+      "id": "report",
+      "datatype": "report/html",
+      "datatype_tags": [],
+      "description": "HTML report with the method, cutoff, flagged timepoints, a plot of the measure over time and the citations; html/measure.tsv holds the measure per timepoint."
+    },
+    {
+      "id": "cifti_cleaned",
+      "datatype": "neuro/cifti",
+      "datatype_tags": ["dtseries", "scrubbed"],
+      "description": "Cleaned CIFTI dtseries (cifti.nii), written only with write_cleaned and CIFTI input. The resolution tag (91k, 32k or 170k) is added at run time."
+    },
+    {
+      "id": "bold_cleaned",
+      "datatype": "neuro/func/task",
+      "datatype_tags": ["scrubbed"],
+      "description": "Cleaned volume BOLD run (bold.nii.gz, float32), written only with write_cleaned and volume input."
+    }
+  ],
+  "parameters": [
+    {
+      "id": "method",
+      "type": "enum",
+      "description": "How outlying timepoints are found.",
+      "default": "projection",
+      "options": [
+        {"value": "projection", "description": "Projection scrubbing (data-driven)."},
+        {"value": "DVARS", "description": "DVARS with the dual cutoff (DPD and ZD)."},
+        {"value": "FD", "description": "Framewise displacement from the six motion columns of the regressors input."}
+      ]
+    },
+    {
+      "id": "cutoff",
+      "type": "number",
+      "description": "Cutoff for projection scrubbing, as a multiple of the median leverage. Used by method projection.",
+      "default": 4
+    },
+    {
+      "id": "fd_cutoff",
+      "type": "number",
+      "description": "Framewise displacement cutoff. Used by method FD.",
+      "units": "mm",
+      "default": 0.4
+    },
+    {
+      "id": "regressors_out",
+      "type": "enum",
+      "description": "Columns of the regressors output.",
+      "default": "all",
+      "options": [
+        {"value": "all", "description": "Incoming columns plus the spike columns, for Apps that pick fMRIPrep columns by name."},
+        {"value": "spikes", "description": "Only the spike columns, for Apps that regress out every column."}
+      ]
+    },
+    {
+      "id": "write_cleaned",
+      "type": "boolean",
+      "description": "Also write a cleaned copy of the data (slow drifts, motion when available, and spikes regressed out).",
+      "default": false
+    },
+    {
+      "id": "drop_flagged",
+      "type": "boolean",
+      "description": "In the cleaned copy, remove the flagged timepoints instead of regressing them out.",
+      "default": false
+    }
+  ],
+  "runtime": {
+    "container": "brainlife/statmind-r:2027.01",
+    "resources": {"cpus": 4, "memory_gb": 16, "walltime_hours": 2}
+  },
+  "software": [
+    {"name": "fMRIscrub", "version": "0.15.2", "url": "https://github.com/mandymejia/fMRIscrub"},
+    {"name": "ciftiTools", "version": "0.22.0", "url": "https://github.com/mandymejia/ciftiTools"},
+    {"name": "fMRItools", "version": "0.10.1"},
+    {"name": "Connectome Workbench", "version": "2.0.1", "url": "https://www.humanconnectome.org/software/connectome-workbench"},
+    {"name": "R", "version": "4.4.2"}
+  ],
+  "citations": [
+    {"doi": "10.1093/biostatistics/kxw050", "text": "Mejia AF, Nebel MB, Eloyan A, Caffo B, Lindquist MA. PCA leverage: outlier detection for high-dimensional functional magnetic resonance imaging data. Biostatistics 18(3):521-536 (2017)."},
+    {"text": "Pham DD, McDonald D, Ding L, Nebel MB, Mejia A. Less is more: balancing noise reduction and data retention in fMRI with data-driven scrubbing. NeuroImage 119972 (2023)."}
+  ],
+  "license": "GPL-3.0",
+  "failure_modes": [
+    {"message": "Give exactly one of the cifti input or the bold + mask inputs.", "fix": "Give either the CIFTI dtseries or both bold and mask."},
+    {"message": "FD needs the regressors input (a TSV with the six motion columns trans_x, trans_y, trans_z, rot_x, rot_y, rot_z).", "fix": "Add the fMRIPrep regressors of the same run, or choose method projection or DVARS."},
+    {"message": "The BOLD data has N timepoints but the regressors file has M rows. They must match.", "fix": "Give the regressors of the same run."}
+  ],
+  "maintainers": ["brainlife.io team"]
+}

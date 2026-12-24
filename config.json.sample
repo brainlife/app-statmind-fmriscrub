@@ -1,0 +1,10 @@
+{
+  "cifti": "test/bold.dtseries.nii",
+  "regressors": "test/regressors.tsv",
+  "method": "projection",
+  "cutoff": 4,
+  "fd_cutoff": 0.4,
+  "write_cleaned": false,
+  "drop_flagged": false,
+  "regressors_out": "all"
+}
